@@ -57,9 +57,9 @@ def get_projects_keyboard():
 
 def get_services_keyboard():
     keyboard = [
-        [InlineKeyboardButton("💻 Сайты — от 500 ⭐", callback_data='buy_light')],
-        [InlineKeyboardButton("🤖 Боты — от 1000 ⭐", callback_data='buy_medium')],
-        [InlineKeyboardButton("⚙️ Автоматизация — от 2000 ⭐", callback_data='buy_hard')],
+        [InlineKeyboardButton("🟢 Легкий проект — 100 ⭐", callback_data='buy_light')],
+        [InlineKeyboardButton("🟡 Средний проект — 250 ⭐", callback_data='buy_medium')],
+        [InlineKeyboardButton("🔴 Сложный проект — 500 ⭐", callback_data='buy_hard')],
         [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
     ]
     return InlineKeyboardMarkup(keyboard)
@@ -72,7 +72,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     
     await update.message.reply_text(
-        "👋 Привет! Я — разработчик ботов, сайтов и систем автоматизации.\n\n"
+        "👋 Привет! Я разработчик.\n"
+        "Делаю сайты, Telegram-ботов и автоматизацию бизнеса.\n"
         "Выбери, что тебя интересует:",
         reply_markup=get_main_keyboard()
     )
@@ -88,7 +89,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
         ]
         await query.edit_message_text(
-            "🚀 <b>Портфолио:</b>",
+            "🚀 Портфолио:",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(keyboard)
         )
@@ -98,7 +99,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
         ]
         await query.edit_message_text(
-            "🤝 <b>Партнеры:</b>",
+            "🤝 Партнеры:",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(keyboard)
         )
@@ -108,12 +109,11 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=get_projects_keyboard()
         )
     
-    # --- УСЛУГИ ---
     elif query.data in ['buy_light', 'buy_medium', 'buy_hard']:
         services = {
-            'buy_light': {"name": "Разработка сайтов", "price": 500, "desc": "Лендинги, визитки, корпоративные сайты"},
-            'buy_medium': {"name": "Разработка ботов", "price": 1000, "desc": "Telegram-боты любой сложности (магазины, автоматизация)"},
-            'buy_hard': {"name": "Автоматизация бизнеса", "price": 2000, "desc": "Интеграции, API, сложные системы под ключ"}
+            'buy_light': {"name": "Легкий проект", "price": 100, "desc": "Простой сайт или бот"},
+            'buy_medium': {"name": "Средний проект", "price": 250, "desc": "Лендинг, магазин, бот с базой"},
+            'buy_hard': {"name": "Сложный проект", "price": 500, "desc": "Многостраничник или сложная автоматизация"}
         }
         service = services[query.data]
         price = service["price"]
@@ -123,9 +123,9 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         gram_price = round(price * 0.05, 2)
         
         await query.edit_message_text(
-            f"<b>{name}</b>\n"
+            f"{name}\n"
             f"{desc}\n\n"
-            f"Стоимость: {price} ⭐ (~{gram_price} GRAM)\n\n"
+            f"Стоимость: {price} ⭐ / ~{gram_price} GRAM\n\n"
             f"Выбери способ оплаты:",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup([
@@ -136,7 +136,9 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     elif query.data == 'back_to_services':
         await query.edit_message_text(
-            "💼 <b>Услуги:</b>",
+            "💼 Услуги:\n"
+            "Я делаю сайты, ботов и автоматизацию.\n"
+            "Цена зависит от сложности:",
             parse_mode="HTML",
             reply_markup=get_services_keyboard()
         )
@@ -146,7 +148,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     text = update.message.text
 
-    # --- Владелец ---
     if str(chat_id) == str(MY_ID):
         if not update.message.reply_to_message:
             await update.message.reply_text("Свайп вправо на сообщение для ответа.")
@@ -164,7 +165,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("Ответь на сообщение с ID.")
         return
 
-    # --- Пользователь ---
     if text == "📩 Связаться со мной":
         active_chats[chat_id] = True
         await update.message.reply_text("Напиши сообщение, я отвечу лично.")
@@ -174,7 +174,9 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     elif text == "💼 Услуги":
         await update.message.reply_text(
-            "💼 <b>Что я могу сделать:</b>",
+            "💼 Услуги:\n"
+            "Я делаю сайты, ботов и автоматизацию.\n"
+            "Цена зависит от сложности:",
             parse_mode="HTML",
             reply_markup=get_services_keyboard()
         )
@@ -184,7 +186,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Напиши свой вопрос, я помогу.")
         return
 
-    # --- Пересылка ---
     now = time.time()
     if chat_id in last_message_time and now - last_message_time[chat_id] < 3:
         return
@@ -193,7 +194,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         user = update.effective_user
         username = f"@{user.username}" if user.username else "Без username"
-        notify_text = f"📩 {username} (ID: {user.id}):\n\n{text}"
+        notify_text = f"📩 {username} ID: {user.id}:\n\n{text}"
         
         if user.id in last_bot_message:
             try:
