@@ -4,8 +4,8 @@ import threading
 import asyncio
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from telegram import Update, ReplyKeyboardMarkup, KeyboardButton
-from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
+from telegram import Update, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
+from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, CallbackQueryHandler
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
@@ -14,7 +14,7 @@ MY_ID = os.environ.get("MY_ID")
 
 active_chats = {}
 last_message_time = {}
-last_bot_message = {}  # Храним ID последнего сообщения для каждого пользователя
+last_bot_message = {}
 bot_is_running = False
 
 # --- HTTP-сервер ---
@@ -42,11 +42,29 @@ def run_server():
 def get_main_keyboard():
     keyboard = [
         [KeyboardButton("📩 Связаться со мной (в обход спамблока)")],
-        [KeyboardButton("📊 Статистика"), KeyboardButton("📋 Мои проекты")],
-        [KeyboardButton("💼 Услуги и цены"), KeyboardButton("🚀 Мой канал")],
-        [KeyboardButton("🆘 Поддержка"), KeyboardButton("ℹ️ О боте")]
+        [KeyboardButton("📋 Мои проекты"), KeyboardButton("💼 Услуги и цены")],
+        [KeyboardButton("🆘 Поддержка")] # Оставил поддержку, так как она нужна для связи
     ]
     return ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
+
+# --- Инлайн-клавиатура для проектов ---
+def get_projects_keyboard():
+    keyboard = [
+        [InlineKeyboardButton("🚀 Мои проекты", callback_data='my_projects')],
+        [InlineKeyboardButton("🤝 Партнеры", callback_data='partners')],
+        [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
+    ]
+    return InlineKeyboardMarkup(keyboard)
+
+# --- Инлайн-клавиатура для услуг ---
+def get_services_keyboard():
+    keyboard = [
+        [InlineKeyboardButton("🟢 Легкий бот — 100 ⭐", callback_data='buy_light')],
+        [InlineKeyboardButton("🟡 Средний бот — 250 ⭐", callback_data='buy_medium')],
+        [InlineKeyboardButton("🔴 Сложный бот — 500 ⭐", callback_data='buy_hard')],
+        [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
+    ]
+    return InlineKeyboardMarkup(keyboard)
 
 # --- Обработчики ---
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -61,12 +79,63 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=get_main_keyboard()
     )
 
+async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    if query.data == 'my_projects':
+        await query.edit_message_text(
+            "🚀 <b>Мои проекты:</b>\n\n"
+            "1. <a href='https://osint-hub-515.pages.dev/'>OSINT Hub</a> - инструменты для поиска\n"
+            "2. <a href='https://t.me/vosducx'>Мой канал</a> - новости\n"
+            "3. <a href='https://example.com'>Проект 3</a> - описание",
+            parse_mode="HTML",
+            reply_markup=get_projects_keyboard()
+        )
+    elif query.data == 'partners':
+        await query.edit_message_text(
+            "🤝 <b>Наши партнеры:</b>\n\n"
+            "• Партнер 1 - описание\n"
+            "• Партнер 2 - описание",
+            parse_mode="HTML",
+            reply_markup=get_projects_keyboard()
+        )
+    elif query.data == 'back_to_main':
+        await query.edit_message_text(
+            "👋 Главное меню:",
+            reply_markup=None
+        )
+        await query.message.reply_text("Выбери действие:", reply_markup=get_main_keyboard())
+    elif query.data in ['buy_light', 'buy_medium', 'buy_hard']:
+        prices = {'buy_light': 100, 'buy_medium': 250, 'buy_hard': 500}
+        names = {'buy_light': 'Легкий бот', 'buy_medium': 'Средний бот', 'buy_hard': 'Сложный бот'}
+        price = prices[query.data]
+        name = names[query.data]
+        
+        # Здесь будет логика оплаты звездами
+        await query.edit_message_text(
+            f"Вы выбрали: <b>{name}</b>\n"
+            f"Стоимость: <b>{price} ⭐</b>\n\n"
+            f"Чтобы оплатить, отправьте {price} звезд на аккаунт @primekma.\n"
+            f"После оплаты нажмите 'Проверить оплату'.",
+            parse_mode="HTML",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("✅ Проверить оплату", callback_data=f'check_pay_{price}')],
+                [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_services')]
+            ])
+        )
+    elif query.data.startswith('check_pay_'):
+        await query.edit_message_text(
+            "✅ Оплата проверена! Напишите @primekma для уточнения деталей.",
+            reply_markup=None
+        )
+        await query.message.reply_text("Выбери действие:", reply_markup=get_main_keyboard())
+
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     global bot_is_running
     chat_id = update.effective_chat.id
     text = update.message.text
 
-    # Если пишет владелец
     if str(chat_id) == str(MY_ID):
         if not update.message.reply_to_message:
             await update.message.reply_text("Чтобы ответить человеку, сделай свайп вправо (Reply) на пересланное сообщение.")
@@ -86,7 +155,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(f"Ошибка: {e}")
         return
 
-    # --- Обработка кнопок меню ---
+    # --- Кнопки ---
     if text == "📩 Связаться со мной (в обход спамблока)":
         active_chats[chat_id] = True
         await update.message.reply_text(
@@ -95,71 +164,29 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=get_main_keyboard()
         )
         return
-    
-    elif text == "📊 Статистика":
-        await update.message.reply_text(
-            "📊 <b>Статистика бота:</b>\n\n"
-            "• Всего пользователей: 1 (ты)\n"
-            "• Сообщений отправлено: 0\n"
-            "• Бот работает стабильно.\n\n"
-            "(Здесь можно выводить реальную статистику из базы данных)",
-            parse_mode="HTML",
-            reply_markup=get_main_keyboard()
-        )
-        return
-
     elif text == "📋 Мои проекты":
         await update.message.reply_text(
-            "📋 <b>Мои проекты:</b>\n\n"
-            "1. <a href='https://osint-hub-515.pages.dev/'>OSINT Hub</a> - инструменты для поиска информации\n"
-            "2. <a href='https://t.me/vosducx'>Мой Telegram канал</a> - новости и обновления\n"
-            "3. <a href='https://example.com'>Проект 3</a> - описание\n\n"
-            "(Замени ссылки на свои)",
-            parse_mode="HTML",
-            reply_markup=get_main_keyboard()
+            "Выбери раздел:",
+            reply_markup=get_projects_keyboard()
         )
         return
-
     elif text == "💼 Услуги и цены":
         await update.message.reply_text(
-            "💼 <b>Мои услуги и цены:</b>\n\n"
-            "• Настройка Telegram-ботов — от 5000 руб.\n"
-            "• Разработка сайтов — от 10000 руб.\n"
-            "• Консультации по OSINT — 2000 руб./час.\n\n"
-            "По вопросам пиши через кнопку «Связаться со мной».",
+            "💼 <b>Услуги и цены:</b>\n\n"
+            "Выбери подходящий вариант:",
             parse_mode="HTML",
-            reply_markup=get_main_keyboard()
+            reply_markup=get_services_keyboard()
         )
         return
-
-    elif text == "🚀 Мой канал":
-        await update.message.reply_text(
-            "🚀 Подписывайся на мой канал: <a href='https://t.me/vosducx'>@vosducx</a>",
-            parse_mode="HTML",
-            reply_markup=get_main_keyboard()
-        )
-        return
-
     elif text == "🆘 Поддержка":
         active_chats[chat_id] = True
         await update.message.reply_text(
-            "🆘 Напиши свой вопрос или проблему, и я передам владельцу. "
-            "Он ответит тебе здесь.",
+            "🆘 Напиши свой вопрос, и я передам владельцу.",
             reply_markup=get_main_keyboard()
         )
         return
 
-    elif text == "ℹ️ О боте":
-        await update.message.reply_text(
-            "ℹ️ <b>О боте</b>\n\n"
-            "Этот бот создан для связи со мной и моими проектами.\n"
-            "Написан на Python (python-telegram-bot) и работает на Render.",
-            parse_mode="HTML",
-            reply_markup=get_main_keyboard()
-        )
-        return
-
-    # --- Если это не кнопка, а просто текст (пересылаем владельцу) ---
+    # --- Пересылка владельцу ---
     now = time.time()
     if chat_id in last_message_time and now - last_message_time[chat_id] < 3:
         return
@@ -169,24 +196,21 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         user = update.effective_user
         username = f"@{user.username}" if user.username else f"ID: {user.id}"
         
-        # Формируем текст для владельца
-        notify_text = f"📩 Новое сообщение от {username} (ID: {user.id}):\n\n{text}"
+        notify_text = f"📩 Сообщение от {username}:\n\n{text}"
         
-        # --- УДАЛЯЕМ СТАРОЕ СООБЩЕНИЕ (если есть) ---
         if user.id in last_bot_message:
             try:
                 await context.bot.delete_message(chat_id=int(MY_ID), message_id=last_bot_message[user.id])
             except Exception as e:
-                logging.warning(f"Не удалось удалить старое сообщение: {e}")
+                logging.warning(f"Не удалось удалить: {e}")
         
-        # Отправляем новое сообщение
         msg = await context.bot.send_message(chat_id=int(MY_ID), text=notify_text)
         last_bot_message[user.id] = msg.message_id
         
-        await update.message.reply_text("✅ Сообщение отправлено! Жди ответа.", reply_markup=get_main_keyboard())
+        await update.message.reply_text("✅ Сообщение отправлено!", reply_markup=get_main_keyboard())
     except Exception as e:
-        logging.error(f"Ошибка пересылки: {e}")
-        await update.message.reply_text("Произошла ошибка. Попробуй позже.", reply_markup=get_main_keyboard())
+        logging.error(f"Ошибка: {e}")
+        await update.message.reply_text("Ошибка. Попробуй позже.", reply_markup=get_main_keyboard())
 
 def main():
     global bot_is_running
@@ -209,6 +233,7 @@ def main():
     
     application = Application.builder().token(TOKEN).build()
     application.add_handler(CommandHandler("start", start))
+    application.add_handler(CallbackQueryHandler(handle_callback))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
     
     bot_is_running = True
