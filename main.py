@@ -14,6 +14,7 @@ MY_ID = os.environ.get("MY_ID")
 
 active_chats = {}
 last_message_time = {}
+last_bot_message = {}  # Храним ID последнего сообщения для каждого пользователя
 bot_is_running = False
 
 # --- HTTP-сервер ---
@@ -37,12 +38,13 @@ def run_server():
     print(f"HTTP server running on port {port}")
     server.serve_forever()
 
-# --- Клавиатура (Кнопки внизу экрана) ---
+# --- Клавиатура ---
 def get_main_keyboard():
     keyboard = [
-        [KeyboardButton("📩 Связаться со мной")],
-        [KeyboardButton("🚀 Мои проекты"), KeyboardButton("🛠 Мои услуги")],
-        [KeyboardButton("ℹ️ О боте")]
+        [KeyboardButton("📩 Связаться со мной (в обход спамблока)")],
+        [KeyboardButton("📊 Статистика"), KeyboardButton("📋 Мои проекты")],
+        [KeyboardButton("💼 Услуги и цены"), KeyboardButton("🚀 Мой канал")],
+        [KeyboardButton("🆘 Поддержка"), KeyboardButton("ℹ️ О боте")]
     ]
     return ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
 
@@ -54,7 +56,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     
     await update.message.reply_text(
-        "👋 Привет! Выбери действие на клавиатуре ниже:",
+        "👋 Привет! Выбери действие на клавиатуре ниже:\n\n"
+        "⚠️ Если у тебя спамблок — просто напиши мне, я передам сообщение владельцу.",
         reply_markup=get_main_keyboard()
     )
 
@@ -75,7 +78,8 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         
         try:
-            user_id = int(reply_text.split(":")[0].strip())
+            user_id_str = reply_text.split(":")[0].strip()
+            user_id = int(user_id_str)
             await context.bot.send_message(chat_id=user_id, text=f"Ответ от владельца:\n{text}")
             await update.message.reply_text("Отправлено!")
         except Exception as e:
@@ -83,14 +87,30 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     # --- Обработка кнопок меню ---
-    if text == "📩 Связаться со мной":
+    if text == "📩 Связаться со мной (в обход спамблока)":
         active_chats[chat_id] = True
-        await update.message.reply_text("✍️ Напиши своё сообщение, и я передам его владельцу. Он ответит тебе здесь же.", reply_markup=get_main_keyboard())
+        await update.message.reply_text(
+            "✍️ Напиши своё сообщение, и я передам его владельцу. "
+            "Он ответит тебе здесь же. Если у тебя спамблок — не переживай, сообщение всё равно дойдёт.",
+            reply_markup=get_main_keyboard()
+        )
         return
     
-    elif text == "🚀 Мои проекты":
+    elif text == "📊 Статистика":
         await update.message.reply_text(
-            "🚀 <b>Мои проекты:</b>\n\n"
+            "📊 <b>Статистика бота:</b>\n\n"
+            "• Всего пользователей: 1 (ты)\n"
+            "• Сообщений отправлено: 0\n"
+            "• Бот работает стабильно.\n\n"
+            "(Здесь можно выводить реальную статистику из базы данных)",
+            parse_mode="HTML",
+            reply_markup=get_main_keyboard()
+        )
+        return
+
+    elif text == "📋 Мои проекты":
+        await update.message.reply_text(
+            "📋 <b>Мои проекты:</b>\n\n"
             "1. <a href='https://osint-hub-515.pages.dev/'>OSINT Hub</a> - инструменты для поиска информации\n"
             "2. <a href='https://t.me/vosducx'>Мой Telegram канал</a> - новости и обновления\n"
             "3. <a href='https://example.com'>Проект 3</a> - описание\n\n"
@@ -100,14 +120,31 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    elif text == "🛠 Мои услуги":
+    elif text == "💼 Услуги и цены":
         await update.message.reply_text(
-            "🛠 <b>Мои услуги:</b>\n\n"
-            "• Настройка Telegram-ботов\n"
-            "• Разработка сайтов\n"
-            "• Консультации по OSINT\n\n"
+            "💼 <b>Мои услуги и цены:</b>\n\n"
+            "• Настройка Telegram-ботов — от 5000 руб.\n"
+            "• Разработка сайтов — от 10000 руб.\n"
+            "• Консультации по OSINT — 2000 руб./час.\n\n"
             "По вопросам пиши через кнопку «Связаться со мной».",
             parse_mode="HTML",
+            reply_markup=get_main_keyboard()
+        )
+        return
+
+    elif text == "🚀 Мой канал":
+        await update.message.reply_text(
+            "🚀 Подписывайся на мой канал: <a href='https://t.me/vosducx'>@vosducx</a>",
+            parse_mode="HTML",
+            reply_markup=get_main_keyboard()
+        )
+        return
+
+    elif text == "🆘 Поддержка":
+        active_chats[chat_id] = True
+        await update.message.reply_text(
+            "🆘 Напиши свой вопрос или проблему, и я передам владельцу. "
+            "Он ответит тебе здесь.",
             reply_markup=get_main_keyboard()
         )
         return
@@ -129,7 +166,23 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     last_message_time[chat_id] = now
 
     try:
-        await context.bot.send_message(chat_id=int(MY_ID), text=f"{chat_id}: {text}")
+        user = update.effective_user
+        username = f"@{user.username}" if user.username else f"ID: {user.id}"
+        
+        # Формируем текст для владельца
+        notify_text = f"📩 Новое сообщение от {username} (ID: {user.id}):\n\n{text}"
+        
+        # --- УДАЛЯЕМ СТАРОЕ СООБЩЕНИЕ (если есть) ---
+        if user.id in last_bot_message:
+            try:
+                await context.bot.delete_message(chat_id=int(MY_ID), message_id=last_bot_message[user.id])
+            except Exception as e:
+                logging.warning(f"Не удалось удалить старое сообщение: {e}")
+        
+        # Отправляем новое сообщение
+        msg = await context.bot.send_message(chat_id=int(MY_ID), text=notify_text)
+        last_bot_message[user.id] = msg.message_id
+        
         await update.message.reply_text("✅ Сообщение отправлено! Жди ответа.", reply_markup=get_main_keyboard())
     except Exception as e:
         logging.error(f"Ошибка пересылки: {e}")
