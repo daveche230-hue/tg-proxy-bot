@@ -14,7 +14,7 @@ MY_ID = os.environ.get("MY_ID")
 
 active_chats = {}
 last_message_time = {}
-last_bot_message = {}  # Храним ID сообщения для каждого пользователя
+last_bot_message = {}
 bot_is_running = False
 
 # --- HTTP-сервер ---
@@ -41,8 +41,8 @@ def run_server():
 # --- Клавиатуры ---
 def get_main_keyboard():
     keyboard = [
-        [KeyboardButton("📩 Связаться со мной (в обход спамблока)")],
-        [KeyboardButton("📋 Проекты"), KeyboardButton("💼 Услуги и цены")],
+        [KeyboardButton("📩 Связаться со мной")],
+        [KeyboardButton("📋 Проекты"), KeyboardButton("💼 Услуги")],
         [KeyboardButton("🆘 Поддержка")]
     ]
     return ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
@@ -57,9 +57,9 @@ def get_projects_keyboard():
 
 def get_services_keyboard():
     keyboard = [
-        [InlineKeyboardButton("🟢 Легкий бот — 100 ⭐", callback_data='buy_light')],
-        [InlineKeyboardButton("🟡 Средний бот — 250 ⭐", callback_data='buy_medium')],
-        [InlineKeyboardButton("🔴 Сложный бот — 500 ⭐", callback_data='buy_hard')],
+        [InlineKeyboardButton("🟢 Легкий — 100 ⭐", callback_data='buy_light')],
+        [InlineKeyboardButton("🟡 Средний — 250 ⭐", callback_data='buy_medium')],
+        [InlineKeyboardButton("🔴 Сложный — 500 ⭐", callback_data='buy_hard')],
         [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
     ]
     return InlineKeyboardMarkup(keyboard)
@@ -68,12 +68,11 @@ def get_services_keyboard():
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     if str(chat_id) == str(MY_ID):
-        await update.message.reply_text("Привет, хозяин! Ты в режиме управления. Отвечай на сообщения, которые я пересылаю.")
+        await update.message.reply_text("Привет, хозяин. Режим управления.")
         return
     
     await update.message.reply_text(
-        "👋 Привет! Выбери действие на клавиатуре ниже:\n\n"
-        "⚠️ Если у тебя спамблок — просто напиши мне, я передам сообщение владельцу.",
+        "👋 Выбери действие:",
         reply_markup=get_main_keyboard()
     )
 
@@ -88,10 +87,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
         ]
         await query.edit_message_text(
-            "🚀 <b>Мои проекты:</b>\n\n"
-            "• <a href='https://t.me/VioSpybot'>VioSpyBot</a> — бот-анонимайзер\n"
-            "• <a href='https://t.me/NXcodeN'>NXcodeN</a> — канал о разработке\n\n"
-            "Нажми на кнопку ниже, чтобы перейти:",
+            "🚀 <b>Мои проекты:</b>",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(keyboard)
         )
@@ -101,15 +97,15 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
         ]
         await query.edit_message_text(
-            "🤝 <b>Наши партнеры:</b>\n\n"
-            "• <a href='https://t.me/primekma'>@primekma</a> — главный партнер\n\n"
-            "Нажми на кнопку ниже:",
+            "🤝 <b>Партнеры:</b>",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(keyboard)
         )
     elif query.data == 'back_to_main':
         await query.edit_message_text("👋 Главное меню:", reply_markup=None)
         await query.message.reply_text("Выбери действие:", reply_markup=get_main_keyboard())
+    
+    # --- УСЛУГИ ---
     elif query.data in ['buy_light', 'buy_medium', 'buy_hard']:
         prices = {'buy_light': 100, 'buy_medium': 250, 'buy_hard': 500}
         names = {'buy_light': 'Легкий бот', 'buy_medium': 'Средний бот', 'buy_hard': 'Сложный бот'}
@@ -117,18 +113,17 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         name = names[query.data]
         
         await query.edit_message_text(
-            f"Вы выбрали: <b>{name}</b>\n"
-            f"Стоимость: <b>{price} ⭐</b>\n\n"
-            f"Чтобы оплатить, нажмите кнопку ниже. Откроется профиль @vosducx — отправьте ему {price} звезд.",
+            f"<b>{name}</b>\nСтоимость: {price} ⭐",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("⭐ Перейти к оплате", url="https://t.me/vosducx")],
+                [InlineKeyboardButton("⭐ Оплатить", url="https://t.me/vosducx")],
                 [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_services')]
             ])
         )
+    
     elif query.data == 'back_to_services':
         await query.edit_message_text(
-            "💼 <b>Услуги и цены:</b>\n\nВыбери подходящий вариант:",
+            "💼 <b>Услуги:</b>",
             parse_mode="HTML",
             reply_markup=get_services_keyboard()
         )
@@ -138,52 +133,45 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     text = update.message.text
 
-    # --- Если пишет владелец ---
+    # --- Владелец ---
     if str(chat_id) == str(MY_ID):
         if not update.message.reply_to_message:
-            await update.message.reply_text("Чтобы ответить человеку, сделай свайп вправо (Reply) на пересланное сообщение.")
+            await update.message.reply_text("Свайп вправо на сообщение для ответа.")
             return
         
-        # Пытаемся извлечь ID из текста сообщения
         reply_text = update.message.reply_to_message.text
         try:
-            # Ищем ID в тексте (например, "ID: 123456")
             if "ID: " in reply_text:
                 user_id = int(reply_text.split("ID: ")[1].split(")")[0])
             else:
-                # Если ID не найден, пробуем взять из @username (если есть)
                 raise ValueError("Не найден ID")
-            
-            await context.bot.send_message(chat_id=user_id, text=f"Ответ от владельца:\n{text}")
+            await context.bot.send_message(chat_id=user_id, text=f"Ответ:\n{text}")
             await update.message.reply_text("Отправлено!")
-        except Exception as e:
-            await update.message.reply_text(f"Ошибка: не удалось найти ID пользователя в сообщении. Пожалуйста, ответь на сообщение вида 'ID: 123456'.")
+        except Exception:
+            await update.message.reply_text("Ответь на сообщение с ID.")
         return
 
-    # --- Обычные кнопки ---
-    if text == "📩 Связаться со мной (в обход спамблока)":
+    # --- Пользователь ---
+    if text == "📩 Связаться со мной":
         active_chats[chat_id] = True
-        await update.message.reply_text(
-            "✍️ Напиши своё сообщение, и я передам его владельцу.",
-            reply_markup=get_main_keyboard()
-        )
+        await update.message.reply_text("Напиши сообщение, я передам владельцу.")
         return
     elif text == "📋 Проекты":
-        await update.message.reply_text("Выбери раздел:", reply_markup=get_projects_keyboard())
+        await update.message.reply_text("Выбери:", reply_markup=get_projects_keyboard())
         return
-    elif text == "💼 Услуги и цены":
+    elif text == "💼 Услуги":
         await update.message.reply_text(
-            "💼 <b>Услуги и цены:</b>\n\nВыбери подходящий вариант:",
+            "💼 <b>Услуги:</b>",
             parse_mode="HTML",
             reply_markup=get_services_keyboard()
         )
         return
     elif text == "🆘 Поддержка":
         active_chats[chat_id] = True
-        await update.message.reply_text("🆘 Напиши свой вопрос, и я передам владельцу.", reply_markup=get_main_keyboard())
+        await update.message.reply_text("Напиши свой вопрос.")
         return
 
-    # --- Пересылка владельцу ---
+    # --- Пересылка ---
     now = time.time()
     if chat_id in last_message_time and now - last_message_time[chat_id] < 3:
         return
@@ -192,25 +180,21 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         user = update.effective_user
         username = f"@{user.username}" if user.username else "Без username"
+        notify_text = f"📩 {username} (ID: {user.id}):\n\n{text}"
         
-        # ФОРМАТ: "ID: 123456 (@username) — текст"
-        notify_text = f"📩 Сообщение от {username} (ID: {user.id}):\n\n{text}"
-        
-        # Если есть старое сообщение от этого пользователя, удаляем его
         if user.id in last_bot_message:
             try:
                 await context.bot.delete_message(chat_id=int(MY_ID), message_id=last_bot_message[user.id])
             except Exception:
                 pass
         
-        # Отправляем новое сообщение
         msg = await context.bot.send_message(chat_id=int(MY_ID), text=notify_text)
         last_bot_message[user.id] = msg.message_id
         
-        await update.message.reply_text("✅ Сообщение отправлено!", reply_markup=get_main_keyboard())
+        await update.message.reply_text("Отправлено!", reply_markup=get_main_keyboard())
     except Exception as e:
-        logging.error(f"Ошибка пересылки: {e}")
-        await update.message.reply_text("Ошибка. Попробуй позже.", reply_markup=get_main_keyboard())
+        logging.error(f"Ошибка: {e}")
+        await update.message.reply_text("Ошибка.", reply_markup=get_main_keyboard())
 
 def main():
     global bot_is_running
