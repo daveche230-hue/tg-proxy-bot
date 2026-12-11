@@ -2,6 +2,7 @@ import os
 import logging
 import threading
 import asyncio
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
@@ -15,7 +16,6 @@ active_chats = {}
 last_message_time = {}
 bot_is_running = False
 
-# --- HTTP-сервер ---
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if bot_is_running:
@@ -37,7 +37,6 @@ def run_server():
     print(f"HTTP server running on port {port}")
     server.serve_forever()
 
-# --- Telegram Бот ---
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     if str(chat_id) == str(MY_ID):
@@ -63,8 +62,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(f"Ошибка: {e}")
         return
 
-    # Защита от спама
-    import time
     now = time.time()
     if chat_id in last_message_time and now - last_message_time[chat_id] < 3:
         return
@@ -83,14 +80,20 @@ def main():
     if not TOKEN or not MY_ID:
         print("Ошибка: не заданы TOKEN или MY_ID")
         return
-    
-    # Запускаем HTTP-сервер в фоновом потоке
+
+    # --- ИСПРАВЛЕНИЕ: Создаем event loop вручную ---
+    try:
+        loop = asyncio.get_event_loop()
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+    # ----------------------------------------------
+
+    # Запускаем HTTP-сервер в фоне
     server_thread = threading.Thread(target=run_server)
     server_thread.daemon = True
     server_thread.start()
     
-    # Даем серверу время запуститься
-    import time
     time.sleep(1)
     
     # Запускаем бота в главном потоке
