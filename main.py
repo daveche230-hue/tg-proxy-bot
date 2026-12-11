@@ -102,10 +102,10 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=InlineKeyboardMarkup(keyboard)
         )
     elif query.data == 'back_to_main':
-        await query.edit_message_text("👋 Главное меню:", reply_markup=None)
-        await query.message.reply_text("Выбери действие:", reply_markup=get_main_keyboard())
-    
-    # --- УСЛУГИ ---
+        await query.edit_message_text(
+            "👋 Главное меню:",
+            reply_markup=get_projects_keyboard()
+        )
     elif query.data in ['buy_light', 'buy_medium', 'buy_hard']:
         prices = {'buy_light': 100, 'buy_medium': 250, 'buy_hard': 500}
         names = {'buy_light': 'Легкий бот', 'buy_medium': 'Средний бот', 'buy_hard': 'Сложный бот'}
@@ -120,7 +120,6 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_services')]
             ])
         )
-    
     elif query.data == 'back_to_services':
         await query.edit_message_text(
             "💼 <b>Услуги:</b>",
