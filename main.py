@@ -12,6 +12,9 @@ logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s
 TOKEN = os.environ.get("TOKEN")
 MY_ID = os.environ.get("MY_ID")
 
+# Твой TON-кошелек
+TON_WALLET = "UQC-CNZ1vpK8hnNWTpmdOtkF7v-X8tmVzN3GmVTvVjXr4hx3"
+
 active_chats = {}
 last_message_time = {}
 last_bot_message = {}
@@ -112,11 +115,17 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         price = prices[query.data]
         name = names[query.data]
         
+        # Примерный курс: 1 звезда ≈ 0.05 GRAM (поменяй на актуальный)
+        gram_price = round(price * 0.05, 2) 
+        
         await query.edit_message_text(
-            f"<b>{name}</b>\nСтоимость: {price} ⭐",
+            f"<b>{name}</b>\n"
+            f"Стоимость: {price} ⭐ (~{gram_price} GRAM)\n\n"
+            f"Выбери способ оплаты:",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("⭐ Оплатить", url="https://t.me/vosducx")],
+                [InlineKeyboardButton("⭐ Оплатить звездами", url="https://t.me/vosducx")],
+                [InlineKeyboardButton("💎 Оплатить GRAM", url=f"https://tonkeeper.com/transfer/{TON_WALLET}")],
                 [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_services')]
             ])
         )
