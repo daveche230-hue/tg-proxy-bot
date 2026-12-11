@@ -1,4 +1,5 @@
 import os
+import json
 import logging
 import threading
 import asyncio
@@ -38,16 +39,15 @@ def run_server():
     print(f"HTTP server running on port {port}")
     server.serve_forever()
 
-# --- Клавиатура ---
+# --- Клавиатуры ---
 def get_main_keyboard():
     keyboard = [
         [KeyboardButton("📩 Связаться со мной (в обход спамблока)")],
-        [KeyboardButton("📋 Мои проекты"), KeyboardButton("💼 Услуги и цены")],
-        [KeyboardButton("🆘 Поддержка")] # Оставил поддержку, так как она нужна для связи
+        [KeyboardButton("📋 Проекты"), KeyboardButton("💼 Услуги и цены")],
+        [KeyboardButton("🆘 Поддержка")]
     ]
     return ReplyKeyboardMarkup(keyboard, resize_keyboard=True)
 
-# --- Инлайн-клавиатура для проектов ---
 def get_projects_keyboard():
     keyboard = [
         [InlineKeyboardButton("🚀 Мои проекты", callback_data='my_projects')],
@@ -56,7 +56,6 @@ def get_projects_keyboard():
     ]
     return InlineKeyboardMarkup(keyboard)
 
-# --- Инлайн-клавиатура для услуг ---
 def get_services_keyboard():
     keyboard = [
         [InlineKeyboardButton("🟢 Легкий бот — 100 ⭐", callback_data='buy_light')],
@@ -83,36 +82,51 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
 
+    # --- МОИ ПРОЕКТЫ ---
     if query.data == 'my_projects':
+        keyboard = [
+            [InlineKeyboardButton("🤖 VioSpyBot", url="https://t.me/VioSpybot")],
+            [InlineKeyboardButton("💻 NXcodeN", url="https://t.me/NXcodeN")],
+            [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
+        ]
         await query.edit_message_text(
             "🚀 <b>Мои проекты:</b>\n\n"
-            "1. <a href='https://osint-hub-515.pages.dev/'>OSINT Hub</a> - инструменты для поиска\n"
-            "2. <a href='https://t.me/vosducx'>Мой канал</a> - новости\n"
-            "3. <a href='https://example.com'>Проект 3</a> - описание",
+            "• <a href='https://t.me/VioSpybot'>VioSpyBot</a> — бот-анонимайзер\n"
+            "• <a href='https://t.me/NXcodeN'>NXcodeN</a> — канал о разработке\n\n"
+            "Нажми на кнопку ниже, чтобы перейти:",
             parse_mode="HTML",
-            reply_markup=get_projects_keyboard()
+            reply_markup=InlineKeyboardMarkup(keyboard)
         )
+
+    # --- ПАРТНЕРЫ ---
     elif query.data == 'partners':
+        keyboard = [
+            [InlineKeyboardButton("🤝 Primekma", url="https://t.me/primekma")],
+            [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_main')]
+        ]
         await query.edit_message_text(
             "🤝 <b>Наши партнеры:</b>\n\n"
-            "• Партнер 1 - описание\n"
-            "• Партнер 2 - описание",
+            "• <a href='https://t.me/primekma'>@primekma</a> — главный партнер\n\n"
+            "Нажми на кнопку ниже:",
             parse_mode="HTML",
-            reply_markup=get_projects_keyboard()
+            reply_markup=InlineKeyboardMarkup(keyboard)
         )
+
+    # --- НАЗАД ---
     elif query.data == 'back_to_main':
         await query.edit_message_text(
             "👋 Главное меню:",
             reply_markup=None
         )
         await query.message.reply_text("Выбери действие:", reply_markup=get_main_keyboard())
+
+    # --- УСЛУГИ ---
     elif query.data in ['buy_light', 'buy_medium', 'buy_hard']:
         prices = {'buy_light': 100, 'buy_medium': 250, 'buy_hard': 500}
         names = {'buy_light': 'Легкий бот', 'buy_medium': 'Средний бот', 'buy_hard': 'Сложный бот'}
         price = prices[query.data]
         name = names[query.data]
         
-        # Здесь будет логика оплаты звездами
         await query.edit_message_text(
             f"Вы выбрали: <b>{name}</b>\n"
             f"Стоимость: <b>{price} ⭐</b>\n\n"
@@ -130,6 +144,12 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=None
         )
         await query.message.reply_text("Выбери действие:", reply_markup=get_main_keyboard())
+    elif query.data == 'back_to_services':
+        await query.edit_message_text(
+            "💼 <b>Услуги и цены:</b>\n\nВыбери подходящий вариант:",
+            parse_mode="HTML",
+            reply_markup=get_services_keyboard()
+        )
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     global bot_is_running
@@ -155,7 +175,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(f"Ошибка: {e}")
         return
 
-    # --- Кнопки ---
     if text == "📩 Связаться со мной (в обход спамблока)":
         active_chats[chat_id] = True
         await update.message.reply_text(
@@ -164,7 +183,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=get_main_keyboard()
         )
         return
-    elif text == "📋 Мои проекты":
+    elif text == "📋 Проекты":
         await update.message.reply_text(
             "Выбери раздел:",
             reply_markup=get_projects_keyboard()
@@ -172,8 +191,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     elif text == "💼 Услуги и цены":
         await update.message.reply_text(
-            "💼 <b>Услуги и цены:</b>\n\n"
-            "Выбери подходящий вариант:",
+            "💼 <b>Услуги и цены:</b>\n\nВыбери подходящий вариант:",
             parse_mode="HTML",
             reply_markup=get_services_keyboard()
         )
@@ -186,7 +204,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    # --- Пересылка владельцу ---
     now = time.time()
     if chat_id in last_message_time and now - last_message_time[chat_id] < 3:
         return
@@ -195,7 +212,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         user = update.effective_user
         username = f"@{user.username}" if user.username else f"ID: {user.id}"
-        
         notify_text = f"📩 Сообщение от {username}:\n\n{text}"
         
         if user.id in last_bot_message:
