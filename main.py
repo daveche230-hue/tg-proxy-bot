@@ -15,6 +15,7 @@ active_chats = {}
 last_message_time = {}
 bot_is_running = False
 
+# --- HTTP-сервер ---
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if bot_is_running:
@@ -36,6 +37,7 @@ def run_server():
     print(f"HTTP server running on port {port}")
     server.serve_forever()
 
+# --- Telegram Бот ---
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     if str(chat_id) == str(MY_ID):
@@ -75,17 +77,23 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         logging.error(f"Ошибка пересылки: {e}")
         await update.message.reply_text("Произошла ошибка. Попробуй позже.")
 
-def run_bot():
+def main():
     global bot_is_running
-    
-    # Создаем новый event loop для этого потока
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
     
     if not TOKEN or not MY_ID:
         print("Ошибка: не заданы TOKEN или MY_ID")
         return
     
+    # Запускаем HTTP-сервер в фоновом потоке
+    server_thread = threading.Thread(target=run_server)
+    server_thread.daemon = True
+    server_thread.start()
+    
+    # Даем серверу время запуститься
+    import time
+    time.sleep(1)
+    
+    # Запускаем бота в главном потоке
     application = Application.builder().token(TOKEN).build()
     application.add_handler(CommandHandler("start", start))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
@@ -95,10 +103,4 @@ def run_bot():
     application.run_polling()
 
 if __name__ == '__main__':
-    bot_thread = threading.Thread(target=run_bot)
-    bot_thread.daemon = True
-    bot_thread.start()
-
-    import time
-    time.sleep(2)
-    run_server()
+    main()
