@@ -1,8 +1,7 @@
 import os
 import logging
-import asyncio
-from flask import Flask
-from threading import Thread
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
@@ -13,16 +12,18 @@ MY_ID = os.environ.get("MY_ID")
 
 active_chats = {}
 
-# --- Flask сервер для Render (чтобы не убивал за отсутствие порта) ---
-app_flask = Flask(__name__)
+# --- Простой HTTP-сервер для Render ---
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK")
 
-@app_flask.route('/')
-def health():
-    return "Bot is running", 200
-
-def run_flask():
-    port = int(os.environ.get("PORT", 8080))
-    app_flask.run(host='0.0.0.0', port=port)
+def run_server():
+    port = int(os.environ.get("PORT", 10000))
+    server = HTTPServer(('0.0.0.0', port), HealthHandler)
+    print(f"HTTP server running on port {port}")
+    server.serve_forever()
 
 # --- Telegram Бот ---
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -62,8 +63,8 @@ def main():
         print("Ошибка: не заданы TOKEN или MY_ID")
         return
     
-    # Запускаем Flask в отдельном потоке
-    t = Thread(target=run_flask)
+    # Запускаем HTTP-сервер в фоне
+    t = threading.Thread(target=run_server)
     t.daemon = True
     t.start()
 
