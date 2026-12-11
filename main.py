@@ -12,9 +12,6 @@ logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s
 TOKEN = os.environ.get("TOKEN")
 MY_ID = os.environ.get("MY_ID")
 
-# Твой TON-кошелек
-TON_WALLET = "UQC-CNZ1vpK8hnNWTpmdOtkF7v-X8tmVzN3GmVTvVjXr4hx3"
-
 active_chats = {}
 last_message_time = {}
 last_bot_message = {}
@@ -109,13 +106,15 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "👋 Главное меню:",
             reply_markup=get_projects_keyboard()
         )
+    
+    # --- УСЛУГИ ---
     elif query.data in ['buy_light', 'buy_medium', 'buy_hard']:
         prices = {'buy_light': 100, 'buy_medium': 250, 'buy_hard': 500}
         names = {'buy_light': 'Легкий бот', 'buy_medium': 'Средний бот', 'buy_hard': 'Сложный бот'}
         price = prices[query.data]
         name = names[query.data]
         
-        # Примерный курс: 1 звезда ≈ 0.05 GRAM (поменяй на актуальный)
+        # Примерный курс: 1 звезда ≈ 0.05 GRAM (поменяй на свой актуальный)
         gram_price = round(price * 0.05, 2) 
         
         await query.edit_message_text(
@@ -125,10 +124,12 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton("⭐ Оплатить звездами", url="https://t.me/vosducx")],
-                [InlineKeyboardButton("💎 Оплатить GRAM", url=f"https://tonkeeper.com/transfer/{TON_WALLET}")],
+                # Кнопка для оплаты GRAM ведет на твой профиль, где ты сам дашь адрес
+                [InlineKeyboardButton("💎 Оплатить GRAM", url="https://t.me/vosducx")],
                 [InlineKeyboardButton("⬅️ Назад", callback_data='back_to_services')]
             ])
         )
+    
     elif query.data == 'back_to_services':
         await query.edit_message_text(
             "💼 <b>Услуги:</b>",
